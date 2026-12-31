@@ -15,6 +15,14 @@ It is meant for PCs with an AMD CPU and an NVIDIA graphics card. It reads only f
 | CPU | Ryzen Master | Windows | Windows | Windows | not available yet | Windows |
 | GPU | NVIDIA driver | NVIDIA driver | NVIDIA driver | NVIDIA driver | NVIDIA driver | NVIDIA driver |
 
+### How the numbers are measured
+
+- **CPU clock** is an average over all cores, weighted by how much work each core did in the last second. A core that is busy counts a lot and an idle core hardly counts, so the number shows the speed at which work is actually being done. It is not the clock of the fastest core.
+- **CPU load** is the share of the last second in which the CPU was busy, averaged over all logical processors.
+- **CPU power** is the power of the whole processor package, not only the cores.
+- **GPU clock** is the graphics clock reported by the NVIDIA driver.
+- **Memory** is the amount in use right now: system RAM in the CPU row, graphics memory in the GPU row.
+
 ### What does not work yet
 
 - **No CPU fan RPM for now.** Fan speed is measured by a chip on the motherboard, not by the CPU, so Ryzen Master does not provide it. Reading it would need yet another driver, so that cell shows "–".
