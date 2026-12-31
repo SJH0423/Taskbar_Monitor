@@ -1,7 +1,5 @@
 # Taskbar Monitor
 
-**[한국어](#한국어)** · **[English](#english)**
-
 ![작업표시줄에 나온 모습 / How it looks in the taskbar](images/taskbar.png)
 
 ## 한국어
