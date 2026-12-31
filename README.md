@@ -37,7 +37,7 @@ Whatever is missing shows "–"; everything else keeps working.
 3. Run `out\TaskbarMonitor.exe`. The numbers appear to the right of the weather button.
 4. For the CPU temperature, also run `out\TaskbarMonitorCpu.exe` and answer **Yes** when Windows asks. After a restart of the PC, start both programs again.
 
-- **Quit:** right-click the numbers → **Exit**. The CPU temperature reader closes by itself about a minute later.
+- **Quit:** right-click the numbers → **종료 (Exit)**. The CPU temperature reader closes by itself about a minute later.
 - **Remove:** quit, then delete the folder. That is all.
 - **If the CPU temperature stays "–"**, the reason is written in `out\TaskbarMonitorCpu.log` (in Korean).
 
