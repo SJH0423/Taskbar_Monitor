@@ -2,13 +2,14 @@
 // 치수는 화면 배율 100% 기준 픽셀이고 배율을 곱해 쓴다
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 
 sealed class Painter : IDisposable
 {
-    const float NumberPx = 14f, UnitPx = 9.5f, LabelPx = 11f;
-    const float Pad = 4f, LabelGap = 6f, ColumnGap = 9f, UnitGap = 1.5f, RowPx = 21f;
+    const float NumberPx = 14f, UnitPx = 9.5f, IconPx = 16f;
+    const float Pad = 4f, IconGap = 6f, ColumnGap = 9f, UnitGap = 1.5f, RowPx = 21f;
     const string Missing = "–";
 
     // 색이 바뀌는 기준
@@ -36,7 +37,7 @@ sealed class Painter : IDisposable
     static readonly StringFormat Tight = StringFormat.GenericTypographic;
 
     float scale;
-    Font numberFont, unitFont, labelFont;
+    Font numberFont, unitFont;
     readonly float[] right = new float[Widest.Length];      // 칸마다 오른쪽 끝
 
     public int Width { get; private set; }
@@ -48,13 +49,12 @@ sealed class Painter : IDisposable
         scale = newScale;
         numberFont = new Font("Segoe UI Semibold", NumberPx * scale, FontStyle.Regular, GraphicsUnit.Pixel);
         unitFont = new Font("Segoe UI Semibold", UnitPx * scale, FontStyle.Regular, GraphicsUnit.Pixel);
-        labelFont = new Font("Segoe UI Semibold", LabelPx * scale, FontStyle.Regular, GraphicsUnit.Pixel);
 
         using (var bitmap = new Bitmap(1, 1))
         using (Graphics g = Graphics.FromImage(bitmap))
         {
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
-            float x = Pad * scale + Measure(g, "GPU", labelFont) + LabelGap * scale;
+            float x = (Pad + IconPx + IconGap) * scale;
             for (int i = 0; i < Widest.Length; i++)
             {
                 if (i > 0) x += ColumnGap * scale;
@@ -71,7 +71,7 @@ sealed class Painter : IDisposable
         g.Clear(Color.FromArgb(1, 0, 0, 0));        // 눈에는 투명하지만 오른쪽 클릭은 받는 바탕
         g.TextRenderingHint = TextRenderingHint.AntiAlias;
 
-        DrawRow(g, size, 0, "CPU", colors, new[]
+        DrawRow(g, size, 0, colors, new[]
         {
             Make(r.CpuTemp, "0", "°C", AgainstLimit(r.CpuTemp, r.CpuTempLimit)),
             Make(r.CpuLoad, "0", "%", ByLoad(r.CpuLoad)),
@@ -80,7 +80,7 @@ sealed class Painter : IDisposable
             Make(null, "0", "RPM", Level.Plain),       // CPU 팬은 받을 곳이 없다
             Make(r.RamUsed, "0.0", "GB", Level.Plain)
         });
-        DrawRow(g, size, 1, "GPU", colors, new[]
+        DrawRow(g, size, 1, colors, new[]
         {
             Make(r.GpuTemp, "0", "°C", AgainstLimit(r.GpuTemp, r.GpuTempLimit)),
             Make(r.GpuLoad, "0", "%", ByLoad(r.GpuLoad)),
@@ -91,13 +91,13 @@ sealed class Painter : IDisposable
         });
     }
 
-    void DrawRow(Graphics g, Size size, int row, string label, Color[] colors, Cell[] cells)
+    void DrawRow(Graphics g, Size size, int row, Color[] colors, Cell[] cells)
     {
         // 숫자 높이의 가운데가 줄 가운데에 오도록 글자 밑선을 잡는다
         float middle = size.Height / 2f + (row == 0 ? -0.5f : 0.5f) * RowPx * scale;
         float baseline = (float)Math.Round(middle + 0.35f * NumberPx * scale);
 
-        Text(g, label, labelFont, colors[0], 255, Pad * scale, baseline);
+        DrawIcon(g, row, colors[0], (float)Math.Round(Pad * scale), (float)Math.Round(middle - IconPx * scale / 2), IconPx * scale);
         for (int i = 0; i < cells.Length; i++)
         {
             Color color = colors[(int)cells[i].Level];
@@ -105,6 +105,56 @@ sealed class Painter : IDisposable
             Text(g, cells[i].Unit, unitFont, color, 190, unitLeft, baseline);
             Text(g, cells[i].Number, numberFont, color, 255, unitLeft - UnitGap * scale - Measure(g, cells[i].Number, numberFont), baseline);
         }
+    }
+
+    // 줄 이름 그림 — 칩(CPU) · 팬 둘 달린 그래픽카드(GPU). 20 × 20 눈금에 그려 크기에 맞춘다
+    static void DrawIcon(Graphics g, int row, Color color, float x, float y, float size)
+    {
+        GraphicsState before = g.Save();
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.PixelOffsetMode = PixelOffsetMode.Half;
+        g.TranslateTransform(x, y);
+        g.ScaleTransform(size / 20, size / 20);
+        using (var brush = new SolidBrush(color))
+        using (GraphicsPath body = row == 0 ? Rounded(4, 4, 12, 12, 1.5f) : Rounded(3, 4, 17, 10, 1.5f))
+        {
+            if (row == 0)
+            {
+                for (int pin = 5; pin <= 13; pin += 4)
+                {
+                    g.FillRectangle(brush, pin, 1, 2, 3);
+                    g.FillRectangle(brush, pin, 16, 2, 3);
+                    g.FillRectangle(brush, 1, pin, 3, 2);
+                    g.FillRectangle(brush, 16, pin, 3, 2);
+                }
+                body.AddRectangle(new RectangleF(7, 7, 6, 6));      // 겹친 자리는 뚫린다
+                g.FillRectangle(brush, 9, 9, 2, 2);
+            }
+            else
+            {
+                g.FillRectangle(brush, 0, 3, 2, 15);                // 브래킷
+                g.FillRectangle(brush, 5, 15, 8, 2);                // 꽂는 단자
+                for (float fan = 4.5f; fan <= 12.5f; fan += 8)
+                {
+                    body.AddEllipse(fan, 6, 6, 6);
+                    g.FillEllipse(brush, fan + 2, 8, 2, 2);
+                }
+            }
+            g.FillPath(brush, body);
+        }
+        g.Restore(before);
+    }
+
+    static GraphicsPath Rounded(float x, float y, float width, float height, float radius)
+    {
+        var path = new GraphicsPath(FillMode.Alternate);
+        float d = radius * 2;
+        path.AddArc(x, y, d, d, 180, 90);
+        path.AddArc(x + width - d, y, d, d, 270, 90);
+        path.AddArc(x + width - d, y + height - d, d, d, 0, 90);
+        path.AddArc(x, y + height - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     static void Text(Graphics g, string text, Font font, Color color, int alpha, float x, float baseline)
@@ -146,7 +196,6 @@ sealed class Painter : IDisposable
         if (numberFont == null) return;
         numberFont.Dispose();
         unitFont.Dispose();
-        labelFont.Dispose();
         numberFont = null;
     }
 
